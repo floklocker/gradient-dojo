@@ -10,7 +10,7 @@
 <atom:link href="https://floklocker.github.io/gradient-dojo/index.xml" rel="self" type="application/rss+xml"/>
 <description>Rebuilding AI from scratch</description>
 <generator>quarto-1.11.9</generator>
-<lastBuildDate>Wed, 16 Dec 2026 07:31:33 GMT</lastBuildDate>
+<lastBuildDate>Wed, 16 Dec 2026 07:47:18 GMT</lastBuildDate>
 <item>
   <title></title>
   <link>https://floklocker.github.io/gradient-dojo/posts/test_post/</link>
@@ -31,7 +31,7 @@
 
  ]]></description>
   <guid>https://floklocker.github.io/gradient-dojo/posts/test_post/</guid>
-  <pubDate>Wed, 16 Dec 2026 07:31:33 GMT</pubDate>
+  <pubDate>Wed, 16 Dec 2026 07:47:18 GMT</pubDate>
 </item>
 </channel>
 </rss>

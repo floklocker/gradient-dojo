@@ -7,6 +7,13 @@
     "text": "About this blog"
   },
   {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Gradient Dojo",
+    "section": "",
+    "text": "This is a test\n\n\n\n\n\n\n\n\n\n\n\n\nNo matching items"
+  },
+  {
     "objectID": "posts/test_post/index.html",
     "href": "posts/test_post/index.html",
     "title": "This is a test",
@@ -19,12 +26,5 @@
     "title": "This is a test",
     "section": "",
     "text": "yeah… again a test test"
-  },
-  {
-    "objectID": "index.html",
-    "href": "index.html",
-    "title": "Gradient Dojo",
-    "section": "",
-    "text": "This is a test\n\n\n\n\n\n\n\n\n\n\n\n\nNo matching items"
   }
 ]
