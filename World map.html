@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gradient Dojo · World Map</title>
+<style>
+  :root {
+    --ink: #1c2236;
+    --ink-soft: #55607a;
+    --line: #c9d6e3;
+    --paper: rgba(255, 255, 255, 0.94);
+    --accent: #d9534a;
+    --explored: #2f6fb3;
+    --muted: #9aa5b8;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #e8f0f6; font-family: var(--sans); color: var(--ink); overflow: hidden; }
+  #app { position: relative; width: 100%; height: 100%; min-height: 420px; }
+  #stage { position: absolute; inset: 0; }
+  #stage canvas { display: block; outline: none; }
+  #labels { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+  .hud-title, .hud-legend, .hud-buttons, .hud-hint, .strip, .compass { z-index: 5; }
+
+  .label { pointer-events: auto; cursor: pointer; text-align: center; user-select: none; }
+  .label .card { display: inline-block; min-width: 118px; padding: 5px 9px 6px; border-radius: 6px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 1px 4px rgba(28, 34, 54, .18); transition: transform .15s ease; white-space: nowrap; text-align: left; }
+  .label .meta { font-family: var(--mono); font-size: 9.5px; letter-spacing: .4px; color: var(--ink-soft); display: flex; justify-content: space-between; gap: 10px; }
+  .label .name { font-size: 13px; font-weight: 650; margin-top: 1px; }
+  .label .arc { font-family: var(--mono); font-size: 9.5px; color: var(--explored); margin-top: 1px; }
+  .label.locked .card { border-color: var(--muted); color: #7a8499; background: rgba(255, 255, 255, .78); box-shadow: none; }
+  .label.locked .arc, .label.locked .meta { color: var(--muted); }
+  .label.current .card { border: 1.5px solid var(--accent); }
+  .label.current .arc { color: var(--accent); }
+  .label .here { display: table; margin: 0 auto 4px; font-family: var(--mono); font-size: 9.5px; letter-spacing: .5px; color: #fff; background: var(--accent); border-radius: 3px; padding: 2px 6px; }
+  .label.hover .card, .label.selected .card { transform: translateY(-2px) scale(1.05); }
+
+  .hud-title { position: absolute; left: 16px; top: 14px; pointer-events: none; }
+  .hud-title .brand { font-size: 19px; font-weight: 800; letter-spacing: 4px; }
+  .hud-title .sub { margin-top: 3px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-soft); }
+
+  .compass { position: absolute; left: 16px; top: 66px; width: 64px; height: 64px; pointer-events: none; }
+
+  .hud-legend { position: absolute; right: 14px; top: 14px; background: var(--paper); border: 1px solid var(--ink); border-radius: 6px; padding: 7px 10px; font-family: var(--mono); font-size: 10px; line-height: 1.8; }
+  .sym { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+  .sym.current { background: var(--accent); }
+  .sym.explored { background: var(--explored); }
+  .sym.locked { background: #fff; border: 1.5px solid var(--muted); }
+  .sym.traj { width: 16px; height: 0; border-radius: 0; border-top: 2px dotted var(--ink); vertical-align: 2px; }
+
+  .hud-buttons { position: absolute; right: 14px; bottom: 70px; }
+  .icon-btn { font-family: var(--mono); font-size: 11px; background: var(--paper); color: var(--ink); border: 1px solid var(--ink); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  .icon-btn:hover { background: #fff; }
+
+  .hud-hint { position: absolute; left: 50%; transform: translateX(-50%); top: 14px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-soft); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; pointer-events: none; transition: opacity .6s; white-space: nowrap; }
+
+  .strip { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 10px 12px 12px; overflow-x: auto; scrollbar-width: thin; }
+  .strip button { flex: 0 0 auto; font-family: var(--mono); font-size: 11px; color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  .strip button .num { color: var(--ink-soft); margin-right: 6px; }
+  .strip button.locked { color: var(--muted); border-color: var(--muted); }
+  .strip button.current { border-color: var(--accent); }
+  .strip button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .strip button.active .num { color: #c9d1e3; }
+
+  #panel { position: absolute; z-index: 10; right: 14px; top: 110px; width: min(370px, calc(100% - 28px)); max-height: calc(100% - 200px); overflow-y: auto; background: var(--paper); border: 1px solid var(--ink); border-radius: 8px; box-shadow: 0 6px 24px rgba(28, 34, 54, .18); padding: 14px 18px 18px; }
+  #panel[hidden] { display: none; }
+  #panel .close { position: absolute; right: 10px; top: 6px; border: none; background: none; font-size: 20px; cursor: pointer; color: var(--ink); }
+  #panel .meta { font-family: var(--mono); font-size: 10.5px; color: var(--ink-soft); letter-spacing: .4px; }
+  #panel h2 { margin: 4px 0 0; font-size: 21px; line-height: 1.2; }
+  #panel .arcname { font-family: var(--mono); font-size: 11.5px; color: var(--explored); margin-top: 2px; }
+  #panel .status { margin-top: 8px; font-family: var(--mono); font-size: 10.5px; }
+  #panel .status .pill { display: inline-block; color: #fff; background: var(--explored); border-radius: 3px; padding: 1px 6px; margin-right: 6px; }
+  #panel .status .pill.current { background: var(--accent); }
+  #panel .status .pill.locked { background: var(--muted); }
+  #panel .story { font-size: 13.5px; line-height: 1.55; margin: 12px 0 4px; color: #2c3550; border-left: 2px solid var(--line); padding-left: 10px; }
+  #panel h3 { font-family: var(--mono); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; margin: 14px 0 5px; color: var(--ink-soft); }
+  #panel ul { margin: 0; padding-left: 17px; font-size: 13px; line-height: 1.6; }
+  #panel ul.papers li { font-size: 12.5px; }
+  #panel .year { font-family: var(--mono); color: var(--ink-soft); }
+  #panel .ep-soon { color: var(--muted); }
+  #panel a { color: var(--explored); font-weight: 600; }
+  #panel .open { display: inline-block; margin-top: 14px; text-decoration: none; color: #fff; background: var(--ink); border-radius: 6px; padding: 7px 12px; font-family: var(--mono); font-size: 11.5px; }
+  #panel .fog-note { margin-top: 6px; font-size: 12.5px; color: var(--ink-soft); }
+
+  #fallback { padding: 24px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 640px) {
+    .hud-legend, .hud-hint, .compass { display: none; }
+    #panel { top: auto; bottom: 62px; right: 8px; left: 8px; width: auto; max-height: 55%; }
+    .hud-buttons { bottom: 62px; }
+    .label .meta, .label .arc { display: none; }
+    .label .card { min-width: 0; padding: 2px 7px 3px; }
+    .label .name { font-size: 11px; }
+    .hud-title .brand { font-size: 16px; }
+  }
+</style>
+<!-- three.js from a CDN. Pin the version so the map never breaks unexpectedly. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <h1 class="sr-only">Gradient Dojo world map: the journey of a model through nine regions, one per blog arc.</h1>
+  <div id="stage" aria-hidden="true"></div>
+  <div id="labels"></div>
+
+  <div class="hud-title">
+    <div class="brand">GRADIENT DOJO</div>
+    <div class="sub">An atlas of modern AI · the training trajectory of a model</div>
+  </div>
+  <svg class="compass" viewBox="0 0 64 64" aria-hidden="true">
+    <circle cx="32" cy="32" r="22" fill="rgba(255,255,255,.85)" stroke="#1c2236" stroke-width="1"/>
+    <circle cx="32" cy="32" r="16" fill="none" stroke="#c9d6e3" stroke-width="1"/>
+    <path d="M32 12 L36 32 L32 29 L28 32 Z" fill="#d9534a"/>
+    <path d="M32 52 L28 32 L32 35 L36 32 Z" fill="#1c2236"/>
+    <text x="32" y="8" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="8" fill="#1c2236">−∇L</text>
+  </svg>
+  <div class="hud-hint" id="hint">drag: rotate · scroll: zoom · click: inspect region</div>
+  <div class="hud-legend" aria-hidden="true">
+    <div><span class="sym current"></span>current position</div>
+    <div><span class="sym explored"></span>explored</div>
+    <div><span class="sym locked"></span>unexplored</div>
+    <div><span class="sym traj"></span>training trajectory</div>
+  </div>
+  <div class="hud-buttons">
+    <button class="icon-btn" id="homeBtn" type="button">Reset view</button>
+  </div>
+
+  <aside id="panel" hidden aria-live="polite"></aside>
+  <nav class="strip" id="strip" aria-label="Arcs"></nav>
+
+  <noscript>
+    <div id="fallback">This interactive map needs JavaScript. The arcs, in order: Origins, Pretraining, Post-Training, Reasoning, Multimodal, Agent, Eval, Alignment, and Theory.</div>
+  </noscript>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+
+/* =====================================================================
+   EDIT HERE: the world's content.
+   status: "current"  = you are here (explored, with the red pin)
+           "explored" = finished arc, full colour
+           "locked"   = not started yet, faded and covered in clouds
+   url / episode urls are relative to this HTML file's location.
+   ===================================================================== */
+const ARCS = [
+  {
+    id: 'origins', num: '01', name: 'Gradient Valley', arc: 'Origins Arc', period: '1986–2017', status: 'current',
+    pos: [-24, 12], radius: 4.6, grass: 0x9cc58a, url: 'arcs/origins-arc.html',
+    story: 'The model is initialized and learns to follow the slope of its loss. Early methods supply the first techniques: backpropagation, the memory cell, and attention.',
+    topics: ['Backpropagation and automatic differentiation', 'Neural language models and word embeddings', 'Sequence-to-sequence learning', 'Additive and multiplicative attention', 'The Transformer'],
+    papers: [['Rumelhart, Hinton & Williams', '1986'], ['Bengio et al.', '2003'], ['Sutskever, Vinyals & Le', '2014'], ['Bahdanau, Cho & Bengio', '2014'], ['Vaswani et al.', '2017']],
+    episodes: [
+      { title: 'Kata 1: Why reversing the input helps an LSTM translate', url: 'posts/origins-arc/kata-01-seq2seq-reversal/', published: false }
+    ]
+  },
+  {
+    id: 'pretraining', num: '02', name: 'Token Sea', arc: 'Pretraining Arc', period: '2018–2024', status: 'locked',
+    pos: [-9, 6], radius: 3.0, grass: 0xe2cd9b, url: 'arcs/pretraining-arc.html',
+    story: 'Next-token prediction over a very large corpus. Loss decreases as a power law in parameters, data and compute.',
+    topics: ['Subword tokenization (BPE)', 'Reproducing GPT-2', 'Scaling laws', 'The modern decoder block', 'Mixture-of-Experts'],
+    papers: [['Radford et al. (GPT-1)', '2018'], ['Kaplan et al.', '2020'], ['Hoffmann et al. (Chinchilla)', '2022'], ['Fedus, Zoph & Shazeer (Switch)', '2021']],
+    episodes: []
+  },
+  {
+    id: 'posttraining', num: '03', name: "Mentor's Monastery", arc: 'Post-Training Arc', period: '2017–2024', status: 'locked',
+    pos: [8, 12.5], radius: 4.4, grass: 0x95c6b6, url: 'arcs/post-training-arc.html',
+    story: 'A capable base model is adapted to follow instructions and human preferences.',
+    topics: ['Supervised finetuning', 'Reward models and RLHF', 'Direct preference optimization', 'Low-rank adaptation'],
+    papers: [['Christiano et al.', '2017'], ['Ouyang et al. (InstructGPT)', '2022'], ['Hu et al. (LoRA)', '2021'], ['Rafailov et al. (DPO)', '2023']],
+    episodes: []
+  },
+  {
+    id: 'reasoning', num: '04', name: 'Spiral Peak', arc: 'Reasoning Arc', period: '2022–2026', status: 'locked',
+    pos: [23.5, 4], radius: 4.6, grass: 0xb5b0d6, url: 'arcs/reasoning-arc.html',
+    story: 'Serial computation at test time: a chain of thought in token space, or recurrence in depth through a looped block.',
+    topics: ['Chain-of-thought prompting', 'RL from verifiable rewards (GRPO)', 'Test-time compute scaling', 'Looped transformers'],
+    papers: [['Wei et al.', '2022'], ['Shao et al. (GRPO)', '2024'], ['DeepSeek-AI (R1)', '2025'], ['Geiping et al.', '2025'], ['Saunshi et al.', '2025']],
+    episodes: []
+  },
+  {
+    id: 'multimodal', num: '05', name: 'Lens Isles', arc: 'Multimodal Arc', period: '2012–2026', status: 'locked',
+    pos: [22, -9], radius: 3.6, grass: 0xa3c3dd, url: 'arcs/multimodal-arc.html',
+    story: 'From pixels to patches to shared image–text embeddings, and from noise back to images.',
+    topics: ['Convolutional networks and ResNets', 'Vision Transformers and self-supervision', 'Contrastive image–text learning', 'Vision-language models', 'Diffusion and flow matching'],
+    papers: [['Krizhevsky et al. (AlexNet)', '2012'], ['Ho et al. (DDPM)', '2020'], ['Dosovitskiy et al. (ViT)', '2020'], ['Radford et al. (CLIP)', '2021'], ['Liu et al. (LLaVA)', '2023']],
+    episodes: []
+  },
+  {
+    id: 'agent', num: '06', name: 'Toolsmith Harbor', arc: 'Agent Arc', period: '2022–2026', status: 'locked',
+    pos: [6, -3.5], radius: 4.2, grass: 0xdfb19e, url: 'arcs/agent-arc.html',
+    story: 'The model acts: a loop of reasoning, tool calls and observations inside an engineered harness.',
+    topics: ['The agent loop and tool use', 'Context engineering', 'Agent-computer interfaces', 'Long-running harnesses'],
+    papers: [['Yao et al. (ReAct)', '2022'], ['Schick et al. (Toolformer)', '2023'], ['Yang et al. (SWE-agent)', '2024'], ['Lopopolo (harness engineering)', '2026']],
+    episodes: []
+  },
+  {
+    id: 'eval', num: '07', name: 'The Arena', arc: 'Eval Arc', period: '2020–2026', status: 'locked',
+    pos: [-9, -9], radius: 4.4, grass: 0xdcc292, url: 'arcs/eval-arc.html',
+    story: 'Measurement under uncertainty: which capabilities are real, and which are artefacts of the benchmark?',
+    topics: ['Evaluation harnesses', 'Agentic benchmarks', 'Contamination and evaluation awareness', 'Statistics and error bars'],
+    papers: [['Liang et al. (HELM)', '2022'], ['Jimenez et al. (SWE-bench)', '2023'], ['Miller (error bars)', '2024'], ['Kwa et al. (METR)', '2025']],
+    episodes: []
+  },
+  {
+    id: 'alignment', num: '08', name: 'Watchtower Cape', arc: 'Alignment Arc', period: '2016–2026', status: 'locked',
+    pos: [-24, -4], radius: 4.4, grass: 0xb3bcae, url: 'arcs/alignment-arc.html',
+    story: 'Capability is not enough: specification, robustness, interpretability and oversight.',
+    topics: ['Reward hacking and specification gaming', 'Mechanistic interpretability', 'Adversarial robustness', 'AI control and CoT monitoring'],
+    papers: [['Amodei et al.', '2016'], ['Hubinger et al.', '2019'], ['Greenblatt et al. (AI control)', '2023'], ['Korbak et al.', '2025']],
+    episodes: []
+  },
+  {
+    id: 'theory', num: '09', name: 'Sky Library', arc: 'Theory Arc', period: 'foundations', status: 'locked',
+    pos: [0, -19], radius: 3.6, grass: 0xc7c3e0, url: 'arcs/theory-arc.html', floating: 11,
+    story: 'Above the trajectory: the mathematics behind it, from approximation to complexity.',
+    topics: ['Information-based complexity', 'The curse of dimensionality and tractability', 'Derivations'],
+    papers: [['Traub, Wasilkowski & Woźniakowski', '1988'], ['Novak & Woźniakowski', '2008–2012']],
+    episodes: []
+  }
+];
+/* The journey route, in order (the Sky Library floats above it). */
+const ROUTE = ['origins', 'pretraining', 'posttraining', 'reasoning', 'multimodal', 'agent', 'eval', 'alignment'];
+/* ===================================================================== */
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const app = document.getElementById('app');
+const stage = document.getElementById('stage');
+const labelsEl = document.getElementById('labels');
+
+// ---------- renderer, scene, camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer({ element: labelsEl });
+
+const effect = new OutlineEffect(renderer, { defaultThickness: 0.0022, defaultColor: [0.11, 0.13, 0.21], defaultAlpha: 1 });
+
+const scene = new THREE.Scene();
+scene.background = skyTexture();
+scene.fog = new THREE.Fog(0xe4edf4, 80, 160);
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
+const HOME = { pos: new THREE.Vector3(2, 44, 52), target: new THREE.Vector3(0, 0, -4) };
+// on narrow (portrait) screens, look along the map's long side
+function homePos() {
+  const aspect = app.clientWidth / Math.max(1, app.clientHeight);
+  return aspect < 0.85 ? new THREE.Vector3(74, 70, -4) : HOME.pos.clone();
+}
+let userMoved = false;
+camera.position.copy(homePos());
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(HOME.target);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enablePan = false;
+controls.minDistance = 14;
+controls.maxDistance = 120;
+controls.maxPolarAngle = 1.32;
+controls.autoRotate = !reduceMotion;
+controls.autoRotateSpeed = 0.35;
+controls.addEventListener('start', () => {
+  userMoved = true;
+  controls.autoRotate = false;
+  document.getElementById('hint').style.opacity = 0;
+});
+
+// ---------- lights and materials ----------
+scene.add(new THREE.HemisphereLight(0xf4f7fb, 0x8796ad, 1.9));
+const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+sun.position.set(-30, 50, 25);
+scene.add(sun);
+
+const FOG_GRAY = new THREE.Color(0xdde2ea);
+const INK = 0x2a3148, PAPER = 0xf4f2ec, ACCENT = 0xd9534a, BLUE = 0x2f6fb3;
+// matte, flat-shaded "lab model" material (name kept for the rest of the file)
+function toon(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, flatShading: true, ...extra }); }
+function basic(color, extra = {}) {
+  const m = new THREE.MeshBasicMaterial({ color, ...extra });
+  m.userData.outlineParameters = { visible: false };
+  return m;
+}
+function lineMat(color, opacity = 1) { return new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }); }
+function segs(points, mat) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  return new THREE.LineSegments(geo, mat);
+}
+function faceted(geo) { const g = geo.index ? geo.toNonIndexed() : geo; g.computeVertexNormals(); return g; }
+function mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; }
+
+function skyTexture() {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#cfdeeb'); grad.addColorStop(0.6, '#e8f0f6'); grad.addColorStop(1, '#f5f7f9');
+  g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------- ocean ----------
+const oceanGeo = new THREE.PlaneGeometry(260, 260, 90, 90);
+oceanGeo.rotateX(-Math.PI / 2);
+const ocean = mesh(oceanGeo, basic(0xdbe7f1), 0, -0.12, 0);
+scene.add(ocean);
+const oceanBase = oceanGeo.attributes.position.array.slice();
+
+// coordinate grid: fine lines every 5 units, major lines every 25
+function gridLines(step, extent, color, opacity) {
+  const pts = [];
+  for (let v = -extent; v <= extent + 1e-6; v += step) {
+    pts.push(-extent, 0, v, extent, 0, v, v, 0, -extent, v, 0, extent);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity, fog: true }));
+}
+const fine = gridLines(5, 120, 0x8fb0cc, 0.35); fine.position.y = 0.02; scene.add(fine);
+const major = gridLines(25, 125, 0x6f93b3, 0.55); major.position.y = 0.03; scene.add(major);
+
+// ---------- terrain: terraced relief models (one slab per contour level) ----------
+function wobble(geo, amp, seed) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    if (Math.hypot(x, z) < 1e-3) continue;
+    const a = Math.atan2(z, x);
+    const f = 1 + amp * (0.55 * Math.sin(3 * a + seed) + 0.35 * Math.sin(5 * a + seed * 1.7) + 0.2 * Math.sin(8 * a + seed * 0.3));
+    p.setX(i, x * f); p.setZ(i, z * f);
+  }
+  return geo;
+}
+function contourShape(cx, cz, r, amp, seed) {
+  const s = new THREE.Shape(), n = 72;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const f = 1 + amp * (0.55 * Math.sin(3 * a + seed) + 0.35 * Math.sin(5 * a + seed * 1.7) + 0.2 * Math.sin(8 * a + seed * 0.3));
+    const x = cx + Math.cos(a) * r * f, y = -(cz + Math.sin(a) * r * f);
+    i ? s.lineTo(x, y) : s.moveTo(x, y);
+  }
+  return s;
+}
+// hypsometric tint: darker at the shoreline, paler towards the summit
+function tint(color, f) {
+  const c = new THREE.Color(color);
+  return c.multiplyScalar(0.86 + 0.14 * f).lerp(new THREE.Color(0xffffff), 0.08 + 0.5 * f);
+}
+/* opts: levels, h (slab height), top (top radius as fraction), off [x,z] summit offset, amp, seed, down (stack downwards) */
+function terrain(R, color, o = {}) {
+  const levels = o.levels || 5, h = o.h || 0.3, topF = o.top ?? 0.45, amp = o.amp ?? 0.12, seed = o.seed || 0;
+  const off = o.off || [0, 0], pw = o.pow || 1.2;
+  const g = new THREE.Group();
+  for (let k = 0; k < levels; k++) {
+    const f = levels > 1 ? k / (levels - 1) : 0;
+    const r = R * (1 - (1 - topF) * Math.pow(f, pw));
+    const geo = new THREE.ExtrudeGeometry(contourShape(off[0] * f, off[1] * f, r, amp * (1 - 0.3 * f), seed + k * 0.22), { depth: h, bevelEnabled: false, curveSegments: 1 });
+    geo.rotateX(-Math.PI / 2);
+    const m = mesh(geo, toon(tint(color, f)), 0, o.down ? -(k + 1) * h : k * h, 0);
+    g.add(m);
+  }
+  g.userData.top = { x: off[0], z: off[1], y: o.down ? h : levels * h, r: R * topF };
+  return g;
+}
+
+const animated = []; // functions (t) => void
+
+// ---------- instruments: one abstract figure per arc, mounted on the summit plateau ----------
+// each returns its height above the plateau (used to place the label)
+const LANDMARKS = {
+  origins(p) { // a small multilayer perceptron; activations pulse layer by layer (forward pass)
+    const layers = [3, 4, 4, 2], dx = 0.95, dy = 0.55, y0 = 0.75;
+    p.add(mesh(new THREE.BoxGeometry(3.6, 0.1, 0.7), toon(PAPER), 0, 0.05, 0));
+    [-1.45, 1.45].forEach(x => p.add(mesh(new THREE.BoxGeometry(0.06, y0, 0.06), toon(INK), x, y0 / 2, 0)));
+    const nodes = layers.map((n, L) => Array.from({ length: n }, (_, i) => new THREE.Vector3((L - 1.5) * dx, y0 + (i - (n - 1) / 2) * dy + 0.9, 0)));
+    const pts = [];
+    for (let L = 0; L < layers.length - 1; L++) nodes[L].forEach(a => nodes[L + 1].forEach(b => pts.push(a.x, a.y, a.z, b.x, b.y, b.z)));
+    p.add(segs(pts, lineMat(INK, 0.45)));
+    const mats = layers.map(() => toon(PAPER));
+    nodes.forEach((col, L) => col.forEach(v => p.add(mesh(new THREE.SphereGeometry(0.13, 14, 10), mats[L], v.x, v.y, v.z))));
+    const pc = new THREE.Color(PAPER), ac = new THREE.Color(ACCENT);
+    animated.push((t) => mats.forEach((m, L) => { const s = Math.max(0, Math.sin(t * 1.6 - L * 0.9)); m.color.copy(pc).lerp(ac, s * s); }));
+    return 3.0;
+  },
+  pretraining(p) { // embedding / attention heat map as a 3D bar field
+    const n = 5, s = 0.44, lo = new THREE.Color(0xe9eef5), hi = new THREE.Color(0x2f6fb3);
+    const bars = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const v = 0.25 + 0.75 * Math.exp(-((i - j) ** 2) / 1.6) * (0.6 + 0.4 * Math.sin(i * 1.3 + j));
+      const b = mesh(new THREE.BoxGeometry(s * 0.82, 1, s * 0.82), toon(lo.clone().lerp(hi, v)), (i - 2) * s, 0, (j - 2) * s);
+      p.add(b); bars.push([b, v, i + j]);
+    }
+    p.add(mesh(new THREE.BoxGeometry(n * s + 0.2, 0.06, n * s + 0.2), toon(PAPER), 0, 0.03, 0));
+    animated.push((t) => bars.forEach(([b, v, k]) => { const h = 0.15 + 1.6 * v * (0.85 + 0.15 * Math.sin(t * 1.2 + k * 0.5)); b.scale.y = h; b.position.y = 0.06 + h / 2; }));
+    return 2.0;
+  },
+  posttraining(p) { // a frozen base model (stack) with a thin adapter layer and a reward gauge
+    for (let i = 0; i < 6; i++) p.add(mesh(new THREE.BoxGeometry(1.7, 0.3, 1.2), toon(i % 2 ? 0xe7e4db : PAPER), -0.3, 0.17 + i * 0.36, 0));
+    const ad = [mesh(new THREE.BoxGeometry(1.7, 0.1, 1.2), toon(0x3a9c88), -0.3, 0, 0), mesh(new THREE.BoxGeometry(1.7, 0.1, 1.2), toon(0x3a9c88), -0.3, 0, 0)];
+    ad.forEach(m => p.add(m));
+    p.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 8), toon(INK), 1.05, 1.2, 0));
+    const marker = mesh(new THREE.BoxGeometry(0.34, 0.08, 0.34), toon(ACCENT), 1.05, 0.4, 0); p.add(marker);
+    [0.2, 0.8, 1.4, 2.0].forEach(y => p.add(mesh(new THREE.BoxGeometry(0.2, 0.025, 0.03), toon(INK), 1.2, y + 0.2, 0)));
+    animated.push((t) => {
+      const s = 0.5 + 0.5 * Math.sin(t * 0.7);
+      ad[0].position.y = 2.32 + 0.12; ad[1].position.y = 2.32 + 0.26 + 0.25 * s; ad[1].position.x = -0.3 + 0.35 * (1 - s);
+      marker.position.y = 0.4 + 1.7 * (0.5 + 0.5 * Math.sin(t * 0.7 - 0.6));
+    });
+    return 3.0;
+  },
+  reasoning(p) { // a looped block (the same layer applied repeatedly) with a chain-of-thought helix
+    const blocks = 5, bh = 0.5, gap = 0.14;
+    for (let i = 0; i < blocks; i++) p.add(mesh(new THREE.BoxGeometry(0.9, bh, 0.9), toon(i === blocks - 1 ? 0xd9d4f0 : 0xece9f7), 0, bh / 2 + i * (bh + gap), 0));
+    const H = blocks * (bh + gap);
+    const loop = mesh(new THREE.TorusGeometry(0.55, 0.035, 6, 32, Math.PI * 1.6), toon(INK), 0.95, H / 2, 0);
+    loop.rotation.z = Math.PI / 2; loop.rotation.y = Math.PI / 2; p.add(loop);
+    const helixPts = [];
+    for (let i = 0; i <= 160; i++) { const a = i / 160 * Math.PI * 2 * 4.5; helixPts.push(new THREE.Vector3(Math.cos(a) * 0.85, 0.1 + (i / 160) * (H - 0.1), Math.sin(a) * 0.85)); }
+    const helixCurve = new THREE.CatmullRomCurve3(helixPts);
+    const helix = new THREE.Group();
+    helix.add(mesh(new THREE.TubeGeometry(helixCurve, 200, 0.03, 5, false), toon(BLUE)));
+    const bead = mesh(new THREE.SphereGeometry(0.11, 12, 8), basic(ACCENT)); helix.add(bead);
+    p.add(helix);
+    p.add(mesh(new THREE.OctahedronGeometry(0.22, 0), toon(ACCENT), 0, H + 0.35, 0));
+    animated.push((t) => { helix.rotation.y = -t * 0.25; bead.position.copy(helixCurve.getPointAt((t * 0.08) % 1)); });
+    return H + 0.8;
+  },
+  multimodal(p) { // an image cut into patches, flattened into a token sequence (ViT)
+    const n = 4, s = 0.42, y0 = 0.9;
+    const pal = [0x9fc2de, 0x7fa9cc, 0xc9dceb, 0xe2d6b8, 0xb9cfa8, 0x6f93b3];
+    const tiles = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const m = mesh(new THREE.BoxGeometry(s * 0.9, s * 0.9, 0.08), toon(pal[(i * 3 + j * 2 + (i * j) % 3) % pal.length]), -0.6 + (i - 1.5) * s, y0 + (j - 1.5) * s + 0.9, 0);
+      p.add(m); tiles.push([m, i, j]);
+    }
+    p.add(mesh(new THREE.BoxGeometry(0.06, y0 + 0.2, 0.06), toon(INK), -0.6, (y0 + 0.2) / 2, -0.1));
+    for (let k = 0; k < 8; k++) p.add(mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), toon(pal[k % pal.length]), 1.15, 0.13 + k * 0.29, 0.3));
+    p.add(segs([0.3, 1.8, 0, 0.95, 1.8, 0.2], lineMat(INK, 0.7)));
+    animated.push((t) => { const e = 0.5 + 0.5 * Math.sin(t * 0.8); tiles.forEach(([m, i, j]) => { m.position.x = -0.6 + (i - 1.5) * s * (1 + 0.25 * e); m.position.y = y0 + 0.9 + (j - 1.5) * s * (1 + 0.25 * e); }); });
+    return 3.0;
+  },
+  agent(p) { // the agent loop: think → act → observe around an environment
+    const R = 1.25, y = 0.95;
+    const ringM = mesh(new THREE.TorusGeometry(R, 0.04, 6, 64), toon(INK), 0, y, 0); ringM.rotation.x = Math.PI / 2; p.add(ringM);
+    const env = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+    p.add(mesh(env, toon(0xf0e1d8), 0, y, 0));
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * Math.PI * 2 + Math.PI / 4;
+      p.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 16), toon(k === 1 ? 0xdfb19e : PAPER), Math.cos(a) * R, y, Math.sin(a) * R));
+      p.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, y, 6), toon(INK), Math.cos(a) * R, y / 2, Math.sin(a) * R));
+    }
+    const bead = mesh(new THREE.SphereGeometry(0.12, 12, 8), basic(ACCENT)); p.add(bead);
+    animated.push((t) => { const a = t * 0.9; bead.position.set(Math.cos(a) * R, y, Math.sin(a) * R); });
+    return 2.0;
+  },
+  eval(p) { // a bar chart with error bars
+    const hs = [1.1, 1.7, 1.4, 2.3, 1.9], err = [0.25, 0.2, 0.3, 0.18, 0.35], w = 0.36;
+    p.add(mesh(new THREE.BoxGeometry(2.9, 0.06, 1.0), toon(PAPER), 0, 0.03, 0));
+    p.add(mesh(new THREE.BoxGeometry(0.04, 2.9, 0.04), toon(INK), -1.45, 1.45, -0.3));
+    const pts = [];
+    hs.forEach((h, i) => {
+      const x = -1.0 + i * 0.5;
+      p.add(mesh(new THREE.BoxGeometry(w, h, w), toon(i === 3 ? ACCENT : 0xd9c8a3), x, 0.06 + h / 2, 0));
+      const top = 0.06 + h, e = err[i];
+      pts.push(x, top - e, w / 2 + 0.02, x, top + e, w / 2 + 0.02, x - 0.1, top - e, w / 2 + 0.02, x + 0.1, top - e, w / 2 + 0.02, x - 0.1, top + e, w / 2 + 0.02, x + 0.1, top + e, w / 2 + 0.02);
+    });
+    p.add(segs(pts, lineMat(INK)));
+    return 2.9;
+  },
+  alignment(p) { // a monitoring station: dish on a mast and a radar sweep with range rings
+    p.add(mesh(new THREE.CylinderGeometry(0.07, 0.1, 2.4, 8), toon(INK), 0, 1.2, 0));
+    const head = new THREE.Group(); head.position.y = 2.45;
+    const dish = mesh(new THREE.SphereGeometry(0.75, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), toon(PAPER, { side: THREE.DoubleSide }));
+    dish.rotation.x = -Math.PI / 2; dish.position.z = 0.35; head.add(dish);
+    const feed = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6), toon(INK), 0, 0, 0.55); feed.rotation.x = Math.PI / 2; head.add(feed);
+    p.add(head);
+    const sweep = mesh(new THREE.CircleGeometry(4.2, 32, 0, 0.55), basic(ACCENT, { transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }), 0, 0.04, 0);
+    sweep.rotation.x = -Math.PI / 2; p.add(sweep);
+    [1.6, 2.9, 4.2].forEach(r => {
+      const ring = mesh(new THREE.RingGeometry(r - 0.025, r + 0.025, 64), basic(INK, { transparent: true, opacity: 0.35, depthWrite: false }), 0, 0.05, 0);
+      ring.rotation.x = -Math.PI / 2; p.add(ring);
+    });
+    animated.push((t) => { sweep.rotation.z = t * 0.8; head.rotation.y = -t * 0.8 + Math.PI / 2; });
+    return 3.4;
+  },
+  theory(p) { // a rotating tesseract: the 4-cube projected into 3D (dimension, the curse of)
+    const verts4 = [];
+    for (let i = 0; i < 16; i++) verts4.push([i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, i & 8 ? 1 : -1]);
+    const edges = [];
+    for (let i = 0; i < 16; i++) for (let b = 0; b < 4; b++) { const j = i ^ (1 << b); if (i < j) edges.push([i, j]); }
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(edges.length * 6);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const lines = new THREE.LineSegments(geo, lineMat(0x5b4fb8)); lines.position.y = 1.8; p.add(lines);
+    const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 8, 6), basic(INK), 16); dots.position.y = 1.8; p.add(dots);
+    p.add(mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.18, 24), toon(PAPER), 0, 0.09, 0));
+    const P = new Array(16), m4 = new THREE.Matrix4();
+    const project = (t) => {
+      const a = t * 0.45, b = t * 0.3, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+      verts4.forEach(([x, y, z, w], i) => {
+        const x1 = x * ca - w * sa, w1 = x * sa + w * ca;   // rotate in the x–w plane
+        const z1 = z * cb - w1 * sb, w2 = z * sb + w1 * cb; // rotate in the z–w plane
+        const k = 1.7 / (3 - w2);                         // perspective projection 4D → 3D
+        P[i] = [x1 * k, y * k, z1 * k];
+      });
+      edges.forEach(([i, j], e) => { pos.set(P[i], e * 6); pos.set(P[j], e * 6 + 3); });
+      geo.attributes.position.needsUpdate = true;
+      P.forEach((v, i) => { m4.makeTranslation(v[0], v[1], v[2]); dots.setMatrixAt(i, m4); });
+      dots.instanceMatrix.needsUpdate = true;
+      lines.rotation.y = dots.rotation.y = t * 0.15;
+    };
+    project(0); animated.push(project);
+    return 3.6;
+  }
+};
+
+// ---------- build the islands ----------
+const islands = new Map();
+const pickables = [];
+const byId = Object.fromEntries(ARCS.map(a => [a.id, a]));
+const TERRAIN = {
+  origins:      { levels: 5, h: 0.3, top: 0.5, off: [0.3, -0.2] },
+  pretraining:  { levels: 4, h: 0.28, top: 0.62 },
+  posttraining: { levels: 5, h: 0.3, top: 0.48, off: [-0.3, -0.3] },
+  reasoning:    { levels: 13, h: 0.3, top: 0.3, pow: 0.8, off: [-0.4, -0.3] },
+  multimodal:   { levels: 5, h: 0.3, top: 0.55 },
+  agent:        { levels: 4, h: 0.3, top: 0.52 },
+  eval:         { levels: 4, h: 0.3, top: 0.6 },
+  alignment:    { levels: 6, h: 0.3, top: 0.4, off: [-0.5, -0.3] },
+  theory:       { levels: 1, h: 0.35, top: 1 }
+};
+
+ARCS.forEach((a, idx) => {
+  const g = new THREE.Group();
+  const baseY = a.floating || 0;
+  g.position.set(a.pos[0], baseY, a.pos[1]);
+  const seed = idx * 1.37 + 0.5;
+  const R = a.id === 'pretraining' ? 2.5 : a.radius;
+  const land = terrain(R, a.grass, { seed, ...TERRAIN[a.id] });
+  g.add(land);
+  const top = land.userData.top;
+
+  // satellite islets
+  if (a.id === 'pretraining') [[-3.4, 2.4, 1.1], [3.4, 1.8, 1.0], [2.3, -3.0, 1.2], [-3.0, -2.4, 0.9]].forEach(([x, z, r], i) => {
+    const s = terrain(r, a.grass, { levels: 2 + (i % 2), h: 0.26, top: 0.55, seed: i * 2.3 }); s.position.set(x, 0, z); g.add(s);
+  });
+  if (a.id === 'multimodal') { const s = terrain(2.0, a.grass, { levels: 3, h: 0.28, top: 0.5, seed: 4.4 }); s.position.set(4.3, 0, 2.6); g.add(s); }
+  if (a.id === 'theory') { // the floating block: terraces hanging downwards
+    g.add(terrain(R * 0.95, 0xb9b4d6, { levels: 7, h: 0.42, top: 0.12, pow: 0.9, seed: 2, down: true }));
+  }
+
+  scene.add(g);
+  const plateau = new THREE.Group(); plateau.position.set(top.x, top.y, top.z);
+  plateau.scale.setScalar(1.25);
+  const instH = (LANDMARKS[a.id]?.(plateau) ?? 2) * 1.25;
+  g.add(plateau);
+  const summitY = top.y + instH;
+
+  if (a.status === 'locked') {
+    g.traverse(o => {
+      if (!o.material) return;
+      o.material = o.material.clone();
+      if (o.material.color && !o.material.isMeshBasicMaterial) o.material.color.lerp(FOG_GRAY, 0.42);
+      if (o.isLine || o.material.isMeshBasicMaterial) { o.material.transparent = true; o.material.opacity *= 0.45; }
+    });
+    // dashed survey boundary: the region is charted but not yet explored
+    const pts = [];
+    for (let i = 0; i <= 96; i++) { const t = i / 96 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(t) * R * 1.12, 0.07, Math.sin(t) * R * 1.12)); }
+    const dash = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x7d8aa3, dashSize: 0.35, gapSize: 0.25 }));
+    dash.computeLineDistances(); if (!a.floating) g.add(dash);
+  }
+
+  // bathymetric contour lines around sea-level islands
+  if (!a.floating) {
+    [1.3, 1.6, 1.95, 2.35].forEach((f, k) => {
+      const ring = new THREE.RingGeometry(R * f, R * f + 0.07, 72);
+      ring.rotateX(-Math.PI / 2);
+      wobble(ring, 0.12 + k * 0.03, seed + k * 0.4);
+      g.add(mesh(ring, basic(a.status === 'locked' ? 0x9fb3c8 : 0x4f79a3, { transparent: true, opacity: 0.75 - k * 0.15, depthWrite: false }), 0, 0.05, 0));
+    });
+  } else {
+    const pillar = mesh(new THREE.CylinderGeometry(0.5, 1.2, a.floating, 16, 1, true), basic(0xd8d2ff, { transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }), 0, -a.floating / 2, 0);
+    g.add(pillar);
+    if (!reduceMotion) animated.push((t) => { g.position.y = a.floating + Math.sin(t * 0.7) * 0.35; });
+  }
+
+  // invisible pick volume for easy clicking
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false }); hitMat.userData.outlineParameters = { visible: false };
+  const hit = mesh(new THREE.CylinderGeometry(R * 1.2, R * 1.2, summitY + 1, 12), hitMat, 0, (summitY + 1) / 2 - 0.5, 0);
+  hit.userData.arcId = a.id; g.add(hit); pickables.push(hit);
+
+  // label
+  const el = document.createElement('div');
+  el.className = 'label ' + a.status;
+  el.innerHTML = '<div class="card"><div class="meta"><span class="n"></span><span class="p"></span></div><div class="name"></div><div class="arc"></div></div>';
+  el.querySelector('.n').textContent = 'ARC ' + a.num;
+  el.querySelector('.p').textContent = a.period;
+  el.querySelector('.name').textContent = a.name;
+  el.querySelector('.arc').textContent = a.arc;
+  if (a.status === 'current') { const here = document.createElement('div'); here.className = 'here'; here.textContent = 'CURRENT POSITION'; el.prepend(here); }
+  el.addEventListener('click', (e) => { e.stopPropagation(); select(a.id, true); });
+  const label = new CSS2DObject(el);
+  label.position.set(0, summitY + (a.status === 'current' ? 3.0 : 1.6), 0);
+  g.add(label);
+
+  islands.set(a.id, { group: g, data: a, label: el, scale: 1, summitY });
+});
+
+// ---------- current position marker: a survey stake with a beacon ----------
+const current = ARCS.find(a => a.status === 'current');
+if (current) {
+  const isl = islands.get(current.id);
+  const mk = new THREE.Group();
+  const y = isl.summitY + 0.5;
+  mk.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), toon(INK), 0, -0.25, 0));
+  const gem = mesh(new THREE.OctahedronGeometry(0.34, 0), toon(ACCENT)); gem.position.y = 0.25; mk.add(gem);
+  const ring = mesh(new THREE.TorusGeometry(0.55, 0.025, 6, 40), basic(ACCENT)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.25; mk.add(ring);
+  const tp = isl.group.children[0].userData.top; mk.position.set(tp.x, y + 0.3, tp.z);
+  isl.group.add(mk);
+  animated.push((t) => { gem.rotation.y = t * 1.2; const s = 1 + 0.35 * ((t * 0.8) % 1); ring.scale.set(s, s, s); ring.material.opacity = 1 - ((t * 0.8) % 1); ring.material.transparent = true; });
+}
+
+// ---------- the journey route ----------
+const routePath = new THREE.CurvePath();
+const segments = [];
+for (let i = 0; i < ROUTE.length - 1; i++) {
+  const A = byId[ROUTE[i]], B = byId[ROUTE[i + 1]];
+  const a = new THREE.Vector3(A.pos[0], 0.2, A.pos[1]), b = new THREE.Vector3(B.pos[0], 0.2, B.pos[1]);
+  const dir = b.clone().sub(a).normalize();
+  const p0 = a.clone().addScaledVector(dir, A.radius * 1.35);
+  const p2 = b.clone().addScaledVector(dir, -B.radius * 1.35);
+  const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(i % 2 ? 2.2 : -2.2);
+  const p1 = p0.clone().add(p2).multiplyScalar(0.5).add(side);
+  const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
+  routePath.add(curve);
+  if (i < ROUTE.length - 2) {
+    const nextB = byId[ROUTE[i + 2]];
+    const c = new THREE.Vector3(nextB.pos[0], 0.2, nextB.pos[1]);
+    const dir2 = c.clone().sub(b).normalize();
+    const q0 = p2.clone(), q2 = b.clone().addScaledVector(dir2, B.radius * 1.35);
+    let bend = dir2.clone().sub(dir);
+    if (bend.lengthSq() < 1e-4) bend = new THREE.Vector3(-dir.z, 0, dir.x);
+    const around = b.clone().add(bend.normalize().multiplyScalar(B.radius * 1.6));
+    around.y = 0.2;
+    routePath.add(new THREE.QuadraticBezierCurve3(q0, around, q2));
+  }
+  segments.push({ curve, to: B.id });
+}
+// stepping stones
+segments.forEach(({ curve, to }) => {
+  const lit = byId[to].status !== 'locked';
+  const n = Math.max(6, Math.round(curve.getLength() / 1.1));
+  const mat = toon(lit ? 0x2f6fb3 : 0xc3ccd9);
+  const inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.18, 0.1, 8), mat, n);
+  const m4 = new THREE.Matrix4();
+  for (let k = 0; k < n; k++) {
+    const p = curve.getPointAt((k + 0.5) / n);
+    m4.makeTranslation(p.x, 0.12, p.z);
+    inst.setMatrixAt(k, m4);
+  }
+  scene.add(inst);
+});
+
+// ---------- the optimizer: a point moving along the training trajectory ----------
+const optimizer = mesh(new THREE.SphereGeometry(0.38, 16, 12), basic(0xd9534a));
+const halo = mesh(new THREE.SphereGeometry(0.75, 16, 12), basic(0xd9534a, { transparent: true, opacity: 0.18, depthWrite: false }));
+optimizer.add(halo); scene.add(optimizer);
+const TRAIL = 14, trail = [];
+for (let i = 0; i < TRAIL; i++) {
+  const d = mesh(new THREE.SphereGeometry(0.22 * (1 - i / TRAIL) + 0.05, 8, 6), basic(0xd9534a, { transparent: true, opacity: 0.55 * (1 - i / TRAIL), depthWrite: false }));
+  scene.add(d); trail.push(d);
+}
+function placeOptimizer(u, t) {
+  const p = routePath.getPointAt(u);
+  optimizer.position.set(p.x, 0.6, p.z);
+  halo.scale.setScalar(1 + Math.sin(t * 3) * 0.15);
+  trail.forEach((d, i) => {
+    const q = routePath.getPointAt(((u - (i + 1) * 0.0045) % 1 + 1) % 1);
+    d.position.set(q.x, 0.6, q.z);
+  });
+}
+
+// ---------- UI: strip, panel, selection ----------
+const strip = document.getElementById('strip');
+const panel = document.getElementById('panel');
+ARCS.forEach(a => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = a.status; b.dataset.id = a.id;
+  const num = document.createElement('span'); num.className = 'num'; num.textContent = a.num;
+  b.append(num, document.createTextNode(a.arc.replace(' Arc', '')));
+  b.addEventListener('click', () => select(a.id, true));
+  strip.appendChild(b);
+});
+
+let selectedId = null;
+function select(id, fly) {
+  selectedId = id;
+  const a = byId[id];
+  islands.forEach((v, k) => v.label.classList.toggle('selected', k === id));
+  strip.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  renderPanel(a);
+  if (fly) flyToIsland(a);
+}
+function renderPanel(a) {
+  panel.replaceChildren();
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const close = el('button', 'close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close');
+  close.addEventListener('click', () => { panel.hidden = true; selectedId = null; islands.forEach(v => v.label.classList.remove('selected')); strip.querySelectorAll('button').forEach(b => b.classList.remove('active')); });
+  const pub = a.episodes.filter(e => e.published).length;
+  const statusText = { current: 'current position', explored: 'explored', locked: 'unexplored' }[a.status];
+  const status = el('div', 'status');
+  status.append(el('span', 'pill ' + a.status, statusText), document.createTextNode(pub + ' / ' + a.episodes.length + ' episodes published'));
+  panel.append(close, el('div', 'meta', 'ARC ' + a.num + ' / 0' + ARCS.length + ' · ' + a.period), el('h2', null, a.name), el('div', 'arcname', a.arc), status, el('p', 'story', a.story));
+
+  panel.append(el('h3', null, 'Topics'));
+  const ul = el('ul'); a.topics.forEach(t => ul.appendChild(el('li', null, t))); panel.appendChild(ul);
+
+  panel.append(el('h3', null, 'Key papers'));
+  const ulp = el('ul', 'papers');
+  a.papers.forEach(([who, year]) => { const li = el('li'); li.append(document.createTextNode(who + ' '), el('span', 'year', '(' + year + ')')); ulp.appendChild(li); });
+  panel.appendChild(ulp);
+
+  panel.append(el('h3', null, 'Episodes'));
+  if (a.episodes.length) {
+    const ul2 = el('ul');
+    a.episodes.forEach(ep => {
+      const li = el('li');
+      if (ep.published) { const link = el('a', null, ep.title); link.href = ep.url; link.target = '_top'; li.appendChild(link); }
+      else { li.className = 'ep-soon'; li.textContent = ep.title + ' (in preparation)'; }
+      ul2.appendChild(li);
+    });
+    panel.appendChild(ul2);
+  } else {
+    panel.appendChild(el('p', 'fog-note', 'Not yet explored. The first episode will lift the fog over this region.'));
+  }
+  if (a.status !== 'locked' && a.url) {
+    const open = el('a', 'open', 'Open ' + a.arc + ' →'); open.href = a.url; open.target = '_top'; panel.appendChild(open);
+  }
+  panel.hidden = false;
+}
+
+// ---------- camera flights ----------
+let flight = null;
+function flyTo(pos, target) {
+  controls.autoRotate = false;
+  if (reduceMotion) { camera.position.copy(pos); controls.target.copy(target); return; }
+  flight = { t: 0, fromPos: camera.position.clone(), toPos: pos, fromTarget: controls.target.clone(), toTarget: target };
+}
+function flyToIsland(a) {
+  const g = islands.get(a.id).group;
+  const target = new THREE.Vector3(g.position.x, (a.floating || 0) + 2, g.position.z);
+  const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
+  if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
+  // keep the island left of the info panel on wide screens
+  const right = new THREE.Vector3(dir.z, 0, -dir.x);
+  if (app.clientWidth > 640) target.addScaledVector(right, 7);
+  const pos = target.clone().addScaledVector(dir, 30).setY(target.y + 22);
+  flyTo(pos, target);
+}
+document.getElementById('homeBtn').addEventListener('click', () => {
+  panel.hidden = true; selectedId = null;
+  islands.forEach(v => v.label.classList.remove('selected'));
+  strip.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  flyTo(homePos(), HOME.target.clone());
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') panel.querySelector('.close')?.click(); });
+
+// ---------- picking ----------
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let hoverId = null, downXY = null;
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  return hit ? hit.object.userData.arcId : null;
+}
+renderer.domElement.addEventListener('pointermove', (ev) => {
+  const id = pick(ev);
+  if (id !== hoverId) {
+    if (hoverId) islands.get(hoverId).label.classList.remove('hover');
+    hoverId = id;
+    if (hoverId) islands.get(hoverId).label.classList.add('hover');
+    renderer.domElement.style.cursor = hoverId ? 'pointer' : 'grab';
+  }
+});
+renderer.domElement.addEventListener('pointerdown', (ev) => { downXY = [ev.clientX, ev.clientY]; });
+renderer.domElement.addEventListener('pointerup', (ev) => {
+  if (!downXY) return;
+  const moved = Math.hypot(ev.clientX - downXY[0], ev.clientY - downXY[1]);
+  downXY = null;
+  if (moved < 6) { const id = pick(ev); if (id) select(id, true); }
+});
+
+// ---------- sizing and visibility ----------
+function resize() {
+  const w = app.clientWidth, h = app.clientHeight;
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+  labelRenderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w < 640 ? 55 : 42;
+  camera.updateProjectionMatrix();
+  if (!userMoved && !flight && !selectedId) { camera.position.copy(homePos()); controls.target.copy(HOME.target); }
+}
+new ResizeObserver(resize).observe(app);
+resize();
+let onScreen = true;
+new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; }).observe(app);
+
+// ---------- animation loop ----------
+const clock = new THREE.Clock();
+const posAttr = oceanGeo.attributes.position;
+let optU = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  if (!onScreen || document.hidden) { clock.getDelta(); return; }
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (!reduceMotion) {
+    const arr = posAttr.array;
+    for (let i = 0; i < arr.length; i += 3) {
+      const x = oceanBase[i], z = oceanBase[i + 2];
+      arr[i + 1] = Math.sin(x * 0.18 + t * 0.9) * 0.05 + Math.cos(z * 0.22 + t * 0.7) * 0.04;
+    }
+    posAttr.needsUpdate = true;
+    optU = (optU + dt * 0.006) % 1;
+  }
+  placeOptimizer(optU, reduceMotion ? 0 : t);
+  animated.forEach(f => f(reduceMotion ? 0 : t));
+
+  islands.forEach((v, id) => {
+    const goal = (id === hoverId || id === selectedId) ? 1.05 : 1.0;
+    v.scale += (goal - v.scale) * 0.15;
+    v.group.scale.setScalar(v.scale);
+  });
+
+  if (flight) {
+    flight.t = Math.min(1, flight.t + dt / 1.2);
+    const k = flight.t < 0.5 ? 2 * flight.t * flight.t : 1 - Math.pow(-2 * flight.t + 2, 2) / 2;
+    camera.position.lerpVectors(flight.fromPos, flight.toPos, k);
+    controls.target.lerpVectors(flight.fromTarget, flight.toTarget, k);
+    if (flight.t >= 1) flight = null;
+  }
+  controls.update();
+  effect.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+animate();
+setTimeout(() => { const h = document.getElementById('hint'); if (h) h.style.opacity = 0; }, 9000);
+</script>
+</body>
+</html>

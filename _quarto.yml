@@ -14,6 +14,9 @@ website:
         href: https://github.com/floklocker
       - icon: rss
         href: index.xml
+    left:
+      - text: "World map"
+        href: world.qmd
 format:
   html:
     theme:
