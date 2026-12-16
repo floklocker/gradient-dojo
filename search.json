@@ -18,13 +18,20 @@
     "href": "posts/test_post/index.html",
     "title": "Test Post",
     "section": "",
-    "text": "…"
+    "text": "… \\[\n    \\begin{equation} \\label{eq:asymptotic_bounds}\n        g_n(F_{\\mathrm{Lip}}, L_p) = \\operatorname{rad}(P_n^*, F_{\\mathrm{Lip}}, L_p) =\n        \\begin{cases}\n            \\frac{1}{2} \\left(\\frac{1}{1+p}\\right)^{1/p} n^{-1} & \\text{if } 1 \\le p &lt; \\infty, \\\\[1.5ex]\n            \\frac{1}{2} n^{-1}               & \\text{if } p = \\infty.\n        \\end{cases}\n    \\end{equation}\n    \\]"
   },
   {
     "objectID": "posts/test_post/index.html#tldr",
     "href": "posts/test_post/index.html#tldr",
     "title": "Test Post",
     "section": "",
-    "text": "…"
+    "text": "… \\[\n    \\begin{equation} \\label{eq:asymptotic_bounds}\n        g_n(F_{\\mathrm{Lip}}, L_p) = \\operatorname{rad}(P_n^*, F_{\\mathrm{Lip}}, L_p) =\n        \\begin{cases}\n            \\frac{1}{2} \\left(\\frac{1}{1+p}\\right)^{1/p} n^{-1} & \\text{if } 1 \\le p &lt; \\infty, \\\\[1.5ex]\n            \\frac{1}{2} n^{-1}               & \\text{if } p = \\infty.\n        \\end{cases}\n    \\end{equation}\n    \\]"
+  },
+  {
+    "objectID": "post-routine.html",
+    "href": "post-routine.html",
+    "title": "Gradient Dojo",
+    "section": "",
+    "text": "new folder in posts/ with an index.qmd (see template) file and figures/ write - then check preview (“&gt; quarto preview”) commit and synch &gt; quarto publish gh-pages\nArc titles:\n\norigins arc\npretraining arc\npost-training arc\nreasoning arc\nmultimodal arc\nAgent arc\nEval arc\nAlignment arc\nTheory arc???? or better filler arc\n\nVerbesserungen.\nNamen der Inseln Ohne Arc-nummer Beschreibung was auf den inseln passiert (manche passen sehr gut) Gitter am Boden entfernen\nWenn auf Karte geklickt wird werden die Links zu den Blogbeiträgen gezeigt (manuelle Pflege nach jedem Blog)"
   }
 ]
