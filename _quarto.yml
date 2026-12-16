@@ -1,6 +1,6 @@
 project:
   type: website
-  resource:
+  resources:
     - google2b9f27bc3206cd55.html
 
 website:
