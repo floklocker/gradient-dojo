@@ -10,28 +10,28 @@
 <atom:link href="https://floklocker.github.io/gradient-dojo/index.xml" rel="self" type="application/rss+xml"/>
 <description>Rebuilding AI from scratch</description>
 <generator>quarto-1.11.9</generator>
-<lastBuildDate>Wed, 16 Dec 2026 07:47:18 GMT</lastBuildDate>
+<lastBuildDate>Tue, 11 May 2027 22:00:00 GMT</lastBuildDate>
 <item>
-  <title></title>
+  <title>Test Post</title>
+  <dc:creator>Flo </dc:creator>
   <link>https://floklocker.github.io/gradient-dojo/posts/test_post/</link>
   <description><![CDATA[ 
 
 
 
 
-<section id="this-is-a-test" class="level1">
-<h1>This is a test</h1>
-<section id="this-is-another-test" class="level2">
-<h2 class="anchored" data-anchor-id="this-is-another-test">this is another test</h2>
-<p>yeah… again a test test</p>
+
+<section id="tldr" class="level2">
+<h2 class="anchored" data-anchor-id="tldr">TL;DR</h2>
+<p>…</p>
 
 
-</section>
 </section>
 
  ]]></description>
+  <category>Test Arc</category>
   <guid>https://floklocker.github.io/gradient-dojo/posts/test_post/</guid>
-  <pubDate>Wed, 16 Dec 2026 07:47:18 GMT</pubDate>
+  <pubDate>Tue, 11 May 2027 22:00:00 GMT</pubDate>
 </item>
 </channel>
 </rss>

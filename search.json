@@ -11,20 +11,20 @@
     "href": "index.html",
     "title": "Gradient Dojo",
     "section": "",
-    "text": "This is a test\n\n\n\n\n\n\n\n\n\n\n\n\nNo matching items"
+    "text": "Test Post\n\n\n\nTest Arc\n\n\n\n\nThis is a test post for the Gradient Dojo website.\n\n\n\n\n\n\nMay 12, 2027\n\n\nFlo\n\n\n\n\n\nNo matching items"
   },
   {
     "objectID": "posts/test_post/index.html",
     "href": "posts/test_post/index.html",
-    "title": "This is a test",
+    "title": "Test Post",
     "section": "",
-    "text": "yeah… again a test test"
+    "text": "…"
   },
   {
-    "objectID": "posts/test_post/index.html#this-is-another-test",
-    "href": "posts/test_post/index.html#this-is-another-test",
-    "title": "This is a test",
+    "objectID": "posts/test_post/index.html#tldr",
+    "href": "posts/test_post/index.html#tldr",
+    "title": "Test Post",
     "section": "",
-    "text": "yeah… again a test test"
+    "text": "…"
   }
 ]
