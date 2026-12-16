@@ -1,0 +1,24 @@
+project:
+  type: website
+
+website:
+  description: "Rebuilding AI from scratch"
+  site-url: "https://floklocker.github.io/gradient-dojo/" # you must change this appropriately for RSS feeds to work properly
+  title: "Gradient Dojo"
+  navbar:
+    right:
+      - about.qmd
+      - icon: github
+        href: https://github.com/floklocker
+      - icon: rss
+        href: index.xml
+format:
+  html:
+    theme:
+      - cosmo
+      - brand
+    css: styles.css
+
+execute:
+  freeze: true
+
