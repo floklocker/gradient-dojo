@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss  xmlns:atom="http://www.w3.org/2005/Atom" 
+      xmlns:media="http://search.yahoo.com/mrss/" 
+      xmlns:content="http://purl.org/rss/1.0/modules/content/" 
+      xmlns:dc="http://purl.org/dc/elements/1.1/" 
+      version="2.0">
+<channel>
+<title>Gradient Dojo</title>
+<link>https://floklocker.github.io/gradient-dojo/</link>
+<atom:link href="https://floklocker.github.io/gradient-dojo/index.xml" rel="self" type="application/rss+xml"/>
+<description>Rebuilding AI from scratch</description>
+<generator>quarto-1.11.9</generator>
+<lastBuildDate>Wed, 16 Dec 2026 07:31:33 GMT</lastBuildDate>
+<item>
+  <title></title>
+  <link>https://floklocker.github.io/gradient-dojo/posts/test_post/</link>
+  <description><![CDATA[ 
+
+
+
+
+<section id="this-is-a-test" class="level1">
+<h1>This is a test</h1>
+<section id="this-is-another-test" class="level2">
+<h2 class="anchored" data-anchor-id="this-is-another-test">this is another test</h2>
+<p>yeah… again a test test</p>
+
+
+</section>
+</section>
+
+ ]]></description>
+  <guid>https://floklocker.github.io/gradient-dojo/posts/test_post/</guid>
+  <pubDate>Wed, 16 Dec 2026 07:31:33 GMT</pubDate>
+</item>
+</channel>
+</rss>
