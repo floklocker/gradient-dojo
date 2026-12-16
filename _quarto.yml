@@ -1,5 +1,7 @@
 project:
   type: website
+  resource:
+    - google2b9f27bc3206cd55.html
 
 website:
   description: "Rebuilding AI from scratch"
