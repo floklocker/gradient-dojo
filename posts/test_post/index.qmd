@@ -11,7 +11,7 @@ description: "This is a test post for the Gradient Dojo website."
 
 ## TL;DR
 ...
-$$
+
     \begin{equation} \label{eq:asymptotic_bounds}
         g_n(F_{\mathrm{Lip}}, L_p) = \operatorname{rad}(P_n^*, F_{\mathrm{Lip}}, L_p) = 
         \begin{cases} 
@@ -19,4 +19,3 @@ $$
             \frac{1}{2} n^{-1}               & \text{if } p = \infty.
         \end{cases}
     \end{equation}
-    $$
