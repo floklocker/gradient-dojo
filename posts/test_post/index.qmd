@@ -1,5 +1,13 @@
-# This is a test
+---
+title: "Test Post"
+subject: "Test"
+author: "Flo"
+date: 2026-17-12
+categories: ["Test Arc"]
+description: "This is a test post for the Gradient Dojo website."
+#image: figures/test_post_image.png
 
-## this is another test
+---
 
-yeah... again a test test
+## TL;DR
+...
